@@ -1,0 +1,19 @@
+.oo{color:#153950;font:14px system-ui;display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.oo *{box-sizing:border-box}
+.oo .bar,.oo b,.oo button{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.oo b{font-size:17px;margin-right:auto}.oo svg{width:17px;height:17px}.oo b svg{color:#078576;width:21px;height:21px}
+.oo button,.oo select,.oo input{background:white;color:inherit;font:inherit;padding:10px 13px;border:1px solid #d6e2ea;border-radius:8px;min-width:0}
+.oo button{cursor:pointer;font-weight:600;font-size:13px}.oo button:hover{background:#eef8fa}.oo button:disabled{opacity:.48;cursor:default}
+.oo section{border:1px solid #dce6ef;background:white;border-radius:14px;overflow:hidden;box-shadow:0 3px 10px #14395705}
+.oo .fields{display:grid;grid-template-columns:repeat(3,1fr) 1.5fr;gap:16px;padding:20px}
+.oo label{display:grid;gap:8px;font-weight:600;font-size:13px;min-width:0}.oo input{width:100%;font-size:14px;font-weight:400}
+.oo .pad{padding:16px 20px}.oo .scroll{overflow:auto;max-height:54vh}
+.oo table{width:100%;min-width:490px;border-collapse:collapse;table-layout:fixed}
+.oo th,.oo td{border:1px solid #e3ebf0;padding:0;text-align:left}
+.oo th{padding:12px 14px;position:sticky;top:0;background:#e3f5f0;color:#156458;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.oo tr>*:first-child,.oo tr>*:last-child{width:50px;text-align:center;color:#708599}
+.oo td button{border:none;margin:auto}.oo td input{border:none;border-radius:0;padding:13px}
+.oo input:focus{outline:2px solid #008b83;outline-offset:-2px}.oo .dup input{background:#fff0e5}
+.oo small{color:#567285;font-size:13px}.oo [role=status]{margin-right:auto;font-weight:600}
+.oo .save,.oo .save:hover{background:#086d65;color:white;padding:12px 20px}
+@media(max-width:850px){.oo .fields{grid-template-columns:1fr 1fr;padding:12px;gap:10px}.oo b{width:100%}}
