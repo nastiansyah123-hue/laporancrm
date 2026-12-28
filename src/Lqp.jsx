@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {supabase} from './db.js';
 import {today,number} from './model.js';
 
-export default function Lqp(){
+export default function Lqp({summary=false}){
  const [feed,setFeed]=useState(null),[error,setError]=useState(false);
  const [start,setStart]=useState(()=>today().slice(0,7)+'-01'),[end,setEnd]=useState(today);
  const [keyword,setKeyword]=useState(''),[category,setCategory]=useState('');
@@ -20,7 +20,9 @@ export default function Lqp(){
  },[reload]);
  const rows=(feed?.items||[]).filter(r=>r.tanggal>=start&&r.tanggal<=end&&
    (!category||r.kategori===category)&&[r.nama_cs,r.produk,r.kode].join(' ').toLowerCase().includes(keyword.trim().toLowerCase()));
- const sum=key=>number(rows.reduce((n,r)=>n+Number(r[key]),0));
+ const total=key=>rows.reduce((n,r)=>n+Number(r[key]||0),0);
+ const sum=key=>number(total(key));
+ const closing=total('total_closing'), units=total('total_botol');
  return <>
    <div className="filters">
     <label>Dari <input type="date" value={start} onChange={e=>setStart(e.target.value)}/></label>
@@ -33,6 +35,14 @@ export default function Lqp(){
     <button className="primary" onClick={()=>setReload(n=>n+1)}>Muat ulang</button>
    </div>
    {!feed?<p role="status">{!supabase?'Tersedia di mode server.':error?'Rekap belum tersedia. Periksa sinkronisasi KPG dan akses admin.':'Memuat rekap…'}</p>:
+   <>
+   {summary&&<>
+    <div className="stats">
+     {[['Total closing',number(closing)],['Total botol',number(units)],['Botol per closing',closing?(units/closing).toFixed(2):'—'],['Baris input',number(rows.length)]].map(([title,value])=>
+       <div key={title} className="stat"><div className="stat-top">{title}</div><h2>{value}</h2></div>)}
+    </div>
+    <p>Rekap Input Harian CRM sesuai filter. Untuk melihat omzet, pilih Penjualan paket.</p>
+   </>}
    <section className="panel">
     <div className="panel-heading"><strong>{sum('total_closing')} closing · {sum('total_botol')} botol</strong>
     <small>Sinkron terakhir {new Date(feed.synced_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB</small></div>
@@ -40,6 +50,6 @@ export default function Lqp(){
     <div style={{overflowX:'auto'}}><table><thead><tr>{['Tanggal','CS','Kategori','SKU','Produk','Closing','Botol'].map(t=><th key={t}>{t}</th>)}</tr></thead>
     <tbody>{rows.map((r,i)=><tr key={i}><td>{r.tanggal}</td><td>{r.nama_cs}</td><td>{r.kategori}</td><td>{r.kode}</td><td>{r.produk}</td><td>{number(r.total_closing)}</td><td>{number(r.total_botol)}</td></tr>)}</tbody></table></div>
     {!rows.length&&<div className="empty">Tidak ada laporan untuk filter ini.</div>}
-   </section>}
+   </section></>}
  </>;
 }
