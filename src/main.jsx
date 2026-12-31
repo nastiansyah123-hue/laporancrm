@@ -33,7 +33,14 @@ function App(){
  const [source,setSource]=useState('daily');
  const canViewDaily=(page==='team'||page==='dashboard')&&me?.role==='admin';
  const daily=canViewDaily&&source==='daily';
- const menus=nav.filter(([p])=>p==='resi'?admin:p==='personal'?!admin:p==='accounts'||p==='products'?admin:p==='team'?admin||manager:true);
+ const [reviewUid,allow]=useState(null)
+ useEffect(()=>{
+  let live=true
+  if(manager&&supabase&&uid)supabase.auth.getSession().then(({data:{session}})=>fetch('/api/resi',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'access',h:'2026-01-01'})})).then(r=>r.json()).then(x=>{if(live&&x.canReview)allow(uid)}).catch(()=>{})
+  return ()=>{live=false}
+ },[manager,uid])
+ const showResi=admin||!!(manager&&uid&&reviewUid===uid)
+ const menus=nav.filter(([p])=>p==='resi'?showResi:p==='personal'?!admin:p==='accounts'||p==='products'?admin:p==='team'?admin||manager:true);
  function exportRows(){const out=[['Tanggal','Wilayah','Nama','Produk','Jenis','Closing','Unit','Omzet','Rincian paket','Catatan'],...rows.map(r=>[r.report_date,regionName(r.region_id),names(r.owner_id),productName(r.product_id),kinds[r.kind],r.closing,r.units,r.revenue,Array.isArray(r.package_lines)?r.package_lines.map(p=>`${p.orders} x ${p.name} (${money(p.price)} / paket)`).join('; '):'Laporan lama tanpa rincian paket',r.notes])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv(out)],{type:'text/csv;charset=utf-8'}));a.download='laporan-crm.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
  if(!authReady)return <div className="loading-screen"><img src="/adsy-logo.png" alt="Adsy"/><p>Menyiapkan CRM Adsy Team…</p></div>;
  if(supabase&&!session)return <Auth mode={authMode} setMode={setAuthMode}/>;
@@ -50,11 +57,11 @@ function App(){
   </aside>
   <div className="main"><header><div><span className="crumb">CRM Adsy Team</span><ChevronRight size={14}/><strong>{nav.find(n=>n[0]===page)?.[1]}</strong></div><div className="header-right"><span className="status-dot"/><span>{supabase?'Terhubung':'Mode demo'}</span><span className="header-divider"/><div className="avatar small">{me?.name?.slice(0,1)}</div><span className="header-name">{me?.name}</span></div></header>
   {!supabase&&<div className="demo-bar"><span><ShieldCheck size={15}/>Pratinjau · data simulasi <button className="demo-reset" onClick={()=>{setData(makeDemo());setDemoId('admin');setToast('Data demo direset.');}}>Reset demo</button></span><label>Uji akses <select value={demoId} onChange={e=>setDemoId(e.target.value)}>{data.profiles.map(p=><option key={p.id} value={p.id}>{p.name} · {roles[p.role]}{p.region_id?' · '+regionName(p.region_id):''}</option>)}</select></label></div>}
-  <main><div className="page-heading"><div><div className="eyebrow">{admin?'TEAM PERFORMANCE':regionName(me?.region_id).toUpperCase()}</div><h1>{title}</h1><p>{page==='resi'?'Pantau pengambilan pesanan CS oleh tim CRM.':page==='dashboard'?'Pantau penjualan, jaga hubungan, tumbuh bersama.':page==='personal'?'Catat hasil harianmu. Rekap wilayah diperbarui otomatis.':page==='team'?'Laporan pribadi PIC, Sub Leader, dan CRM dalam satu rekap.':page==='products'?'Atur paket sales dan reseller dalam satu master produk CRM.':page==='accounts'?'Atur wilayah, peran, dan anggota di bawah setiap pemimpin.':'Pantau omzet dan data pelanggan setiap bulan.'}</p></div><div className="heading-actions">{page==='products'?<button className="primary" onClick={()=>setModal({type:'product'})}><Plus size={18}/>Tambah produk</button>:page==='targets'&&admin?<button className="primary" onClick={()=>setModal({type:'target'})}><Plus size={18}/>Atur target</button>:!admin&&['dashboard','personal'].includes(page)?<button className="primary" onClick={()=>setModal({type:'report'})}><Plus size={18}/>Input penjualan</button>:!daily&&['dashboard','team'].includes(page)?<button onClick={exportRows}><Download size={16}/>Ekspor laporan</button>:null}</div></div>
+  <main><div className="page-heading"><div><div className="eyebrow">{admin?'TEAM PERFORMANCE':regionName(me?.region_id).toUpperCase()}</div><h1>{title}</h1><p>{page==='resi'?'Pantau pengambilan pesanan CS dan CRM oleh tim CRM.':page==='dashboard'?'Pantau penjualan, jaga hubungan, tumbuh bersama.':page==='personal'?'Catat hasil harianmu. Rekap wilayah diperbarui otomatis.':page==='team'?'Laporan pribadi PIC, Sub Leader, dan CRM dalam satu rekap.':page==='products'?'Atur paket sales dan reseller dalam satu master produk CRM.':page==='accounts'?'Atur wilayah, peran, dan anggota di bawah setiap pemimpin.':'Pantau omzet dan data pelanggan setiap bulan.'}</p></div><div className="heading-actions">{page==='products'?<button className="primary" onClick={()=>setModal({type:'product'})}><Plus size={18}/>Tambah produk</button>:page==='targets'&&admin?<button className="primary" onClick={()=>setModal({type:'target'})}><Plus size={18}/>Atur target</button>:!admin&&['dashboard','personal'].includes(page)?<button className="primary" onClick={()=>setModal({type:'report'})}><Plus size={18}/>Input penjualan</button>:!daily&&['dashboard','team'].includes(page)?<button onClick={exportRows}><Download size={16}/>Ekspor laporan</button>:null}</div></div>
   {error&&<div className="error">{error}<button onClick={()=>setReload(x=>x+1)}>Coba lagi</button></div>}
   {canViewDaily&&<div className="heading-actions" style={{marginBottom:16,flexWrap:'wrap'}}>{[['daily','Input Harian CRM'],['packages','Penjualan paket']].map(([id,label])=><button key={id} aria-pressed={source===id} className={source===id?'primary':''} onClick={()=>setSource(id)}>{label}</button>)}</div>}
   {daily&&<Lqp products={data.products} key={me.id} summary={page==='dashboard'}/>}
-  {page==='resi'&&admin&&<Resi key={me.id} uid={me.id}/>}
+  {page==='resi'&&showResi&&<Resi master={admin} key={me.id} uid={me.id}/>}
   {!daily&&page!=='resi'&&page!=='products'&&page!=='accounts'&&page!=='targets'&&<><Filters {...{filters,setFilters,data,people,admin,manager,personal:page==='personal'}}/><Stats rows={rows}/></>}
   {!daily&&page==='dashboard'&&<Dashboard {...{rows,data,people,filters,names,regionName,productName,me,admin,manager}} onAll={()=>go(admin||manager?'team':'personal')}/>}
   {!daily&&(page==='personal'||page==='team')&&<ReportTable {...{rows,data,names,regionName,productName,me}} exportRows={exportRows} onEdit={r=>setModal({type:'report',row:r})}/>}
@@ -119,12 +126,12 @@ function AccountForm({row,data,onSave}){const [r,setR]=useState({...row});const 
 function Auth({mode,setMode}){const [busy,setBusy]=useState(false),[err,setErr]=useState(''),[msg,setMsg]=useState('');return <div className="auth-shell"><div className="auth-story"><Brand/><div><span className="eyebrow">GROW THROUGH CONNECTION</span><h1>Hubungan baik.<br/>Tim yang hebat.<br/><em>Hasil yang tumbuh.</em></h1><p>Satu ruang untuk penjualan dan hubungan pelanggan tim Kulon Progo & Purworejo.</p></div><small>CRM Adsy Team · Bersama melangkah lebih jauh.</small></div><div className="auth-card"><Brand/><h1>{mode==='login'?'Selamat datang kembali.':'Bergabung dengan tim.'}</h1><p>{mode==='login'?'Masuk untuk melihat penjualan dan perkembangan tim.':'Daftar sebagai anggota CRM. Admin/SPV akan mengatur aksesmu.'}</p><form onSubmit={async e=>{e.preventDefault();setBusy(true);setErr('');setMsg('');const f=new FormData(e.target);try{if(mode==='login'){const {error}=await supabase.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error)throw error;}else{const {error}=await supabase.auth.signUp({email:f.get('email'),password:f.get('password'),options:{data:{app:'crm_adsy',display_name:f.get('name')},emailRedirectTo:window.location.origin}});if(error)throw error;setMsg('Pendaftaran diterima. Periksa email konfirmasi, lalu tunggu aktivasi Admin/SPV. Jika email sudah terdaftar di aplikasi lain, masuk menggunakan akun tersebut dan ajukan akses CRM.');}}catch(e){setErr(e.message);}finally{setBusy(false);}}}>{mode==='register'&&<Field label="Nama lengkap"><input name="name" required maxLength="100" autoComplete="name"/></Field>}<Field label="Email"><input name="email" type="email" required autoComplete="email"/></Field><Field label="Kata sandi"><input name="password" type="password" required minLength="8" autoComplete={mode==='login'?'current-password':'new-password'}/></Field>{err&&<div className="error">{err}</div>}{msg&&<div className="info">{msg}</div>}<button className="primary" disabled={busy}>{busy?'Memproses…':mode==='login'?'Masuk ke workspace':'Daftar CRM'}<ArrowRight size={18}/></button></form><p className="auth-switch">{mode==='login'?'Belum punya akun?':'Sudah punya akun?'} <button className="text-button" onClick={()=>{setMode(mode==='login'?'register':'login');setErr('');setMsg('');}}>{mode==='login'?'Daftar CRM':'Masuk'}</button></p></div></div>;}
 createRoot(document.getElementById('root')).render(<App/>);
 
-function Resi({uid}){
+function Resi({uid,master}){
  const [editor,toggle]=useState(false)
  const [day,date]=useState(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}))
  return <><div className="heading-actions" style={{marginBottom:18}}>
- {['Monitoring','Master Aturan OO'].map((text,i)=><button key={text} aria-pressed={editor===!!i} className={editor===!!i?'primary':''} onClick={()=>toggle(!!i)}>{text}</button>)}
- </div>{editor?<MasterOO {...{uid,day,date}}/>:<Monitoring {...{uid,day,date}}/>}</>
+ {(master?['Monitoring','Master Aturan OO']:['Monitoring']).map((text,i)=><button key={text} aria-pressed={editor===!!i} className={editor===!!i?'primary':''} onClick={()=>toggle(!!i)}>{text}</button>)}
+ </div>{master&&editor?<MasterOO {...{uid,day,date}}/>:<Monitoring {...{uid,day,date}}/>}</>
 }
 function Monitoring({uid,day,date}){
  const [tab,pick]=useState(0),[q,search]=useState(''),[result,set]=useState(null),[refresh,reload]=useState(0)
@@ -146,15 +153,48 @@ function Monitoring({uid,day,date}){
   run()
   return ()=>ctrl.abort()
  },[day,refresh,uid])
+ const [saving,lock]=useState(false),[notice,notify]=useState('')
+ async function decide(row,aksi){
+  if(saving)return
+  const text=aksi==='gabung'?'Gabungkan ke Bagi Resi':'Tetap tahan'
+  const alasan=prompt(text+' · '+row.id+' · '+row.cs+'\n'+row.kendala+'\nTulis alasan keputusan tanpa data pelanggan (3–300 karakter).')
+  if(alasan===null)return
+  if(alasan.trim().length<3||alasan.length>300)return notify('Isi alasan sepanjang 3–300 karakter.')
+  lock(true)
+  try{
+   const {data:{session}}=await supabase.auth.getSession()
+   if(session?.user?.id!==uid)throw Error()
+   const {revisi,snapshot}=row.review
+   const r=await fetch('/api/resi',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({h:day,action:'review',order_id:row.id,aksi,alasan,revisi,snapshot})})
+   notify(r.ok?'Pesanan '+row.id+(aksi==='gabung'?' masuk Bagi Resi.':' tetap ditahan.'):r.status===409?'Data berubah. Periksa ulang sebelum memutuskan.':'Keputusan gagal. Periksa akses dan kondisi pesanan.')
+   reload(n=>n+1)
+  }catch{notify('Status keputusan belum diketahui. Muat ulang sebelum mencoba lagi.')}
+  finally{lock(false)}
+ }
  const {agents=[],log=[],rows=[]}=result||{}
+ const issues=rows.filter(r=>!r.agent&&r.kendala)
+ const pending=issues.filter(r=>r.review?.aksi!=='tahan')
+ const requests=pending.filter(r=>r.review?.tindakan)
+ const lookup=new Map(issues.map(r=>[r.id,r]))
+ function actions(row){
+  const v=row?.review
+  if(!v)return 'Periksa data sumber'
+  return <div style={{display:'grid',gap:6,minWidth:180}}>
+  {v.tindakan&&<div style={{maxWidth:320,whiteSpace:'normal',overflowWrap:'anywhere',lineHeight:1.6}}><b>{v.tindakan}</b><br/>{v.catatan}<small>{v.aksi==='tahan'?'Sudah ditinjau':'Menunggu admin'} · {new Date(v.dikirim).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})}</small></div>}
+  {!v.boleh&&<small>Perbaiki data sumber dulu</small>}
+  {result.canReview&&v.boleh&&<button className="primary" disabled={saving} onClick={()=>decide(row,'gabung')}>{v.tindakan?'Setujui masuk Bagi Resi':'Gabung ke Bagi Resi'}</button>}
+  {result.canReview&&v.aksi!=='tahan'&&<button disabled={saving} onClick={()=>decide(row,'tahan')}>Tetap tahan</button>}
+  {v.aksi==='tahan'&&<small>Ditahan · {v.alasan}</small>}
+  {!result.canReview&&<small>Hanya lihat</small>}</div>
+ }
  const names=new Map(agents.map(a=>[a.id,a.nama]))
  const seen=new Set(log.map(l=>l.agent))
- const cols=['ID pesanan','CS','Produk']
+ const cols=['ID pesanan','CS / CRM','Produk']
  const line=r=>[r.id??r.pesanan,r.cs,r.produk]
  const groups=[
  ['Sudah diambil',[...cols,'Agent CRM','Waktu WIB'],log.map(l=>[...line(l),names.get(l.agent)||'Akun lama',new Date(l.diambil).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})])],
  ['Belum diambil',cols,rows.filter(r=>!r.agent&&!r.kendala).map(line)],
- ['Tertahan',[...cols,'Alasan'],rows.filter(r=>!r.agent&&r.kendala).map(r=>[...line(r),r.kendala])],
+ ['Pesanan bermasalah',[...cols,'Resi','Alasan','Keputusan'],issues.slice().sort((a,b)=>Number(requests.includes(b))-Number(requests.includes(a))).map(r=>[...line(r),r.review?.akhir?'••••'+r.review.akhir:'—',r.kendala,r.review?.alasan||''])],
  ['Agent tanpa pengambilan',['Agent aktif'],agents.filter(a=>a.aktif&&!seen.has(a.id)).map(a=>[a.nama])]
  ]
  const [label,headers,all]=groups[tab]
@@ -162,15 +202,17 @@ function Monitoring({uid,day,date}){
  const pager=usePagination(filtered,JSON.stringify([day,tab,q]))
  return <>
  <div className="filters" style={{display:'flex',flexWrap:'wrap',alignItems:'center'}}>
- <label>Tanggal pesanan <input type="date" value={day} onChange={e=>{date(e.target.value);search('');set(null)}}/></label>
+ <label>Tanggal OO <input disabled={saving} type="date" value={day} onChange={e=>{notify('');date(e.target.value);search('');set(null)}}/></label>
  <button className="primary" onClick={()=>{set(null);reload(n=>n+1)}} disabled={!day||!result}><RefreshCw size={16}/>Muat ulang</button>
- {result&&!result.error&&<strong>{rows.length} pesanan CS</strong>}</div>
+ {result&&!result.error&&<strong>{rows.length} pesanan CS + CRM</strong>}</div>
  {!result?<p role="status">Memuat rekap…</p>:result.error?<p role="alert" className="error">{result.error}</p>:<>
+ {notice&&<p role="status">{notice}</p>}
+ {pending.length>0&&<div role="status" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap',border:'1px solid #d99839',background:'#eda22d14',padding:14,borderRadius:12,marginBottom:16}}><strong>{pending.length} pesanan perlu diperiksa · {requests.length} pengajuan menunggu</strong><button onClick={()=>{pick(2);search('')}}>Lihat alasan</button></div>}
  <div className="stats">{groups.map(([name,,items],i)=><button key={name} className="stat" aria-pressed={tab===i} style={{display:'block',textAlign:'left',outline:tab===i?'2px solid var(--cyan)':'none',whiteSpace:'normal'}} onClick={()=>{pick(i);search('')}}><span className="stat-top">{name}</span><strong style={{display:'block',fontSize:30,marginTop:10}}>{items.length}</strong></button>)}</div>
  <section className="panel" style={{minWidth:0,padding:20}}>
  <div className="panel-heading" style={{flexWrap:'wrap',gap:12}}><h2>{label}</h2><input aria-label="Cari di rekap" placeholder="Cari di tabel…" value={q} onChange={e=>search(e.target.value)}/></div>
  {tab===3&&<p>Agent dalam daftar ini belum tentu mendapat jatah OO.</p>}
- {filtered.length?<><div style={{overflowX:'auto'}}><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{pager.items.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v??'—'}</td>)}</tr>)}</tbody></table></div><Pager {...pager.props}/></>:<p className="empty">{q?'Tidak ada hasil pencarian.':!rows.length?'Tidak ada pesanan CS pada tanggal ini.':'Tidak ada data di kategori ini.'}</p>}
+ {filtered.length?<><div style={{overflowX:'auto'}}><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{pager.items.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{tab===2&&j===5?actions(lookup.get(r[0])):v??'—'}</td>)}</tr>)}</tbody></table></div><Pager {...pager.props}/></>:<p className="empty">{q?'Tidak ada hasil pencarian.':!rows.length?'Tidak ada pesanan pada tanggal ini.':'Tidak ada data di kategori ini.'}</p>}
  </section></>}
  </>
 }
