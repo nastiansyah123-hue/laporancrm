@@ -8,7 +8,7 @@ import {roles,kinds,money,number,today,totals,visibleIds,validateReport,calcReve
 import {observeSession} from './sessionObserver.js';
 import {packageTotals,reportLines,validatePackages,validateOrders,canonicalDemoLines} from './packages.js';
 import './style.css';
-const nav=[['dashboard','Ringkasan',LayoutDashboard],['personal','Penjualan Saya',ClipboardList],['team','Laporan Tim',Users],['targets','Target & Pelanggan',Target],['products','Produk & Harga',Package],['accounts','Anggota & Akses',ShieldCheck]];
+const nav=[['dashboard','Ringkasan',LayoutDashboard],['personal','Penjualan Saya',ClipboardList],['team','Laporan Tim',Users],['resi','Bagi Resi',Package],['targets','Target & Pelanggan',Target],['products','Produk & Harga',Package],['accounts','Anggota & Akses',ShieldCheck]];
 const empty={regions:[],profiles:[],products:[],reports:[],targets:[]};
 const defaultFilters=()=>({region:'',person:'',product:'',kind:'',from:today().slice(0,7)+'-01',to:today()});
 function App(){
@@ -32,28 +32,29 @@ function App(){
  const [source,setSource]=useState('daily');
  const canViewDaily=(page==='team'||page==='dashboard')&&me?.role==='admin';
  const daily=canViewDaily&&source==='daily';
- const menus=nav.filter(([p])=>p==='personal'?!admin:p==='accounts'||p==='products'?admin:p==='team'?admin||manager:true);
+ const menus=nav.filter(([p])=>p==='resi'?admin:p==='personal'?!admin:p==='accounts'||p==='products'?admin:p==='team'?admin||manager:true);
  function exportRows(){const out=[['Tanggal','Wilayah','Nama','Produk','Jenis','Closing','Unit','Omzet','Rincian paket','Catatan'],...rows.map(r=>[r.report_date,regionName(r.region_id),names(r.owner_id),productName(r.product_id),kinds[r.kind],r.closing,r.units,r.revenue,Array.isArray(r.package_lines)?r.package_lines.map(p=>`${p.orders} x ${p.name} (${money(p.price)} / paket)`).join('; '):'Laporan lama tanpa rincian paket',r.notes])];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv(out)],{type:'text/csv;charset=utf-8'}));a.download='laporan-crm.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
  if(!authReady)return <div className="loading-screen"><img src="/adsy-logo.png" alt="Adsy"/><p>Menyiapkan CRM Adsy Team…</p></div>;
  if(supabase&&!session)return <Auth mode={authMode} setMode={setAuthMode}/>;
  if(supabase&&(!me||me.status!=='active'))return <div className="auth-shell"><div className="auth-card"><Brand/><h1>{loading?'Memuat akun…':me?'Akun belum aktif':'Akses CRM Adsy Team'}</h1><p>{error|| (me?`Status akun: ${me.status}. Admin/SPV perlu mengaktifkan dan mengatur wilayah serta atasan kamu.`:'Sudah memiliki akun Supabase? Ajukan profil CRM terpisah di bawah ini.')}</p>{!loading&&!me&&!error&&<form onSubmit={async e=>{e.preventDefault();try{await rpc('crm_request_access',{p_name:new FormData(e.target).get('name')});setReload(x=>x+1);}catch(err){setError(err.message);}}}><Field label="Nama lengkap"><input name="name" required maxLength="100"/></Field><button className="primary">Ajukan akses CRM</button></form>}<button onClick={()=>setReload(x=>x+1)}><RefreshCw size={16}/>Periksa kembali</button><button onClick={()=>supabase.auth.signOut()}>Keluar</button></div></div>;
- const title={dashboard:'Setiap hubungan, peluang baru.',personal:'Penjualan pribadi.',team:'Satu tim. Satu pandangan.',targets:'Target jelas, langkah terarah.',products:'Produk & harga.',accounts:'Tim yang tumbuh bersama.'}[page];
+ const title={resi:'Bagi Resi',dashboard:'Setiap hubungan, peluang baru.',personal:'Penjualan pribadi.',team:'Satu tim. Satu pandangan.',targets:'Target jelas, langkah terarah.',products:'Produk & harga.',accounts:'Tim yang tumbuh bersama.'}[page];
  return <div className={'app '+(collapsed?'collapsed':'')}>
   {drawer&&<button className="drawer-overlay" aria-label="Tutup menu" onClick={()=>setDrawer(false)}/>}
   <aside className={drawer?'open':''}><div className="side-brand"><Brand compact={collapsed}/><button className="icon collapse" title={collapsed?'Buka menu':'Ciutkan menu'} aria-label={collapsed?'Buka menu':'Ciutkan menu'} onClick={()=>{setCollapsed(!collapsed);localStorage.setItem('crm-sidebar',collapsed?'0':'1');}}>{collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button><button className="icon mobile-only" onClick={()=>setDrawer(false)} aria-label="Tutup menu"><X/></button></div>
   <div className="workspace"><div className="workspace-icon"><Users size={19}/></div>{!collapsed&&<div><strong>CRM Workspace</strong><small>Kulon Progo & Purworejo</small></div>}</div>
   {!collapsed&&<span className="nav-label">WORKSPACE</span>}
-  <nav>{menus.map(([p,l,I])=><button key={p} title={l} className={page===p?'active':''} onClick={()=>go(p)}><I size={20}/>{!collapsed&&<span>{l}</span>}{!collapsed&&page===p&&<span className="active-dot"/>}</button>)}{(admin||manager)&&[['Sudah Diambil',''],['Belum Diambil','#sisa']].map(([label,hash])=><button key={label} title={'Bagi Resi · '+label} onClick={()=>window.open('https://crmorder.vercel.app/rekap-resi.html'+hash,'_blank','noopener,noreferrer')}><Package size={20}/>{!collapsed&&<span>Resi · {label} ↗</span>}</button>)}</nav>
+  <nav>{menus.map(([p,l,I])=><button key={p} title={l} className={page===p?'active':''} onClick={()=>go(p)}><I size={20}/>{!collapsed&&<span>{l}</span>}{!collapsed&&page===p&&<span className="active-dot"/>}</button>)}</nav>
   {!collapsed&&<div className="side-note"><span className="sun">✦</span><strong>Hubungan baik.<br/>Hasil lebih baik.</strong><p>Satu follow up hari ini bisa menjadi pelanggan setia besok.</p></div>}
   <div className="side-user"><div className="avatar">{me?.name?.slice(0,1)}</div>{!collapsed&&<div><strong>{me?.name}</strong><small>{roles[me?.role]}</small></div>}{supabase&&<button className="icon" title="Keluar" onClick={()=>supabase.auth.signOut()}><LogOut size={17}/></button>}</div>
   </aside>
   <div className="main"><header><div><span className="crumb">CRM Adsy Team</span><ChevronRight size={14}/><strong>{nav.find(n=>n[0]===page)?.[1]}</strong></div><div className="header-right"><span className="status-dot"/><span>{supabase?'Terhubung':'Mode demo'}</span><span className="header-divider"/><div className="avatar small">{me?.name?.slice(0,1)}</div><span className="header-name">{me?.name}</span></div></header>
   {!supabase&&<div className="demo-bar"><span><ShieldCheck size={15}/>Pratinjau · data simulasi <button className="demo-reset" onClick={()=>{setData(makeDemo());setDemoId('admin');setToast('Data demo direset.');}}>Reset demo</button></span><label>Uji akses <select value={demoId} onChange={e=>setDemoId(e.target.value)}>{data.profiles.map(p=><option key={p.id} value={p.id}>{p.name} · {roles[p.role]}{p.region_id?' · '+regionName(p.region_id):''}</option>)}</select></label></div>}
-  <main><div className="page-heading"><div><div className="eyebrow">{admin?'TEAM PERFORMANCE':regionName(me?.region_id).toUpperCase()}</div><h1>{title}</h1><p>{page==='dashboard'?'Pantau penjualan, jaga hubungan, tumbuh bersama.':page==='personal'?'Catat hasil harianmu. Rekap wilayah diperbarui otomatis.':page==='team'?'Laporan pribadi PIC, Sub Leader, dan CRM dalam satu rekap.':page==='products'?'Atur paket sales dan reseller dalam satu master produk CRM.':page==='accounts'?'Atur wilayah, peran, dan anggota di bawah setiap pemimpin.':'Pantau omzet dan data pelanggan setiap bulan.'}</p></div><div className="heading-actions">{page==='products'?<button className="primary" onClick={()=>setModal({type:'product'})}><Plus size={18}/>Tambah produk</button>:page==='targets'&&admin?<button className="primary" onClick={()=>setModal({type:'target'})}><Plus size={18}/>Atur target</button>:!admin&&['dashboard','personal'].includes(page)?<button className="primary" onClick={()=>setModal({type:'report'})}><Plus size={18}/>Input penjualan</button>:!daily&&['dashboard','team'].includes(page)?<button onClick={exportRows}><Download size={16}/>Ekspor laporan</button>:null}</div></div>
+  <main><div className="page-heading"><div><div className="eyebrow">{admin?'TEAM PERFORMANCE':regionName(me?.region_id).toUpperCase()}</div><h1>{title}</h1><p>{page==='resi'?'Pantau pengambilan pesanan CS oleh tim CRM.':page==='dashboard'?'Pantau penjualan, jaga hubungan, tumbuh bersama.':page==='personal'?'Catat hasil harianmu. Rekap wilayah diperbarui otomatis.':page==='team'?'Laporan pribadi PIC, Sub Leader, dan CRM dalam satu rekap.':page==='products'?'Atur paket sales dan reseller dalam satu master produk CRM.':page==='accounts'?'Atur wilayah, peran, dan anggota di bawah setiap pemimpin.':'Pantau omzet dan data pelanggan setiap bulan.'}</p></div><div className="heading-actions">{page==='products'?<button className="primary" onClick={()=>setModal({type:'product'})}><Plus size={18}/>Tambah produk</button>:page==='targets'&&admin?<button className="primary" onClick={()=>setModal({type:'target'})}><Plus size={18}/>Atur target</button>:!admin&&['dashboard','personal'].includes(page)?<button className="primary" onClick={()=>setModal({type:'report'})}><Plus size={18}/>Input penjualan</button>:!daily&&['dashboard','team'].includes(page)?<button onClick={exportRows}><Download size={16}/>Ekspor laporan</button>:null}</div></div>
   {error&&<div className="error">{error}<button onClick={()=>setReload(x=>x+1)}>Coba lagi</button></div>}
   {canViewDaily&&<div className="heading-actions" style={{marginBottom:16,flexWrap:'wrap'}}>{[['daily','Input Harian CRM'],['packages','Penjualan paket']].map(([id,label])=><button key={id} aria-pressed={source===id} className={source===id?'primary':''} onClick={()=>setSource(id)}>{label}</button>)}</div>}
   {daily&&<Lqp products={data.products} key={me.id} summary={page==='dashboard'}/>}
-  {!daily&&page!=='products'&&page!=='accounts'&&page!=='targets'&&<><Filters {...{filters,setFilters,data,people,admin,manager,personal:page==='personal'}}/><Stats rows={rows}/></>}
+  {page==='resi'&&admin&&<Resi key={me.id} uid={me.id}/>}
+  {!daily&&page!=='resi'&&page!=='products'&&page!=='accounts'&&page!=='targets'&&<><Filters {...{filters,setFilters,data,people,admin,manager,personal:page==='personal'}}/><Stats rows={rows}/></>}
   {!daily&&page==='dashboard'&&<Dashboard {...{rows,data,people,filters,names,regionName,productName,me,admin,manager}} onAll={()=>go(admin||manager?'team':'personal')}/>}
   {!daily&&(page==='personal'||page==='team')&&<ReportTable {...{rows,data,names,regionName,productName,me}} exportRows={exportRows} onEdit={r=>setModal({type:'report',row:r})}/>}
   {page==='targets'&&<Targets {...{data,ids,me,admin,names,regionName}} onEdit={row=>setModal({type:'target',row})}/>}
@@ -116,3 +117,53 @@ function TargetForm({row,data,save}){const [r,setR]=useState({owner_id:'',month:
 function AccountForm({row,data,onSave}){const [r,setR]=useState({...row});const ch=(k,v)=>setR({...r,[k]:v,...(['role','region_id'].includes(k)?{manager_id:''}:{})});const needsRegion=['pic','sl','crm'].includes(r.role),needsManager=['sl','crm'].includes(r.role),managers=data.profiles.filter(p=>p.id!==r.id&&p.region_id===r.region_id&&p.status==='active'&&(r.role==='sl'?p.role==='pic':['pic','sl'].includes(p.role)));return <FormShell label="Simpan akses" onSubmit={async()=>{if(r.status==='active'&&needsRegion&&!r.region_id)throw Error('Pilih wilayah.');if(r.status==='active'&&needsManager&&!r.manager_id)throw Error('Pilih atasan.');if(data.profiles.some(p=>p.manager_id===r.id&&p.status==='active')&&(r.role!==row.role||r.region_id!==row.region_id||r.status!=='active'))throw Error('Pindahkan anggota bawahan dahulu sebelum mengubah akses atasan.');await onSave({...r,region_id:needsRegion?r.region_id:null,manager_id:needsManager?r.manager_id:null});}}><Field label="Nama operasional"><input value={r.name} required maxLength="100" onChange={e=>ch('name',e.target.value)}/></Field><div className="form-grid"><Field label="Peran"><select value={r.role} onChange={e=>ch('role',e.target.value)}>{Object.entries(roles).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></Field><Field label="Status akun"><select value={r.status} onChange={e=>ch('status',e.target.value)}>{[['pending','Menunggu'],['active','Aktif'],['inactive','Nonaktif'],['rejected','Ditolak']].map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></Field></div>{needsRegion&&<Field label="Wilayah"><select value={r.region_id||''} required={r.status==='active'} onChange={e=>ch('region_id',e.target.value)}><option value="">Pilih wilayah</option>{data.regions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>}{needsManager&&<Field label={r.role==='sl'?'PIC penanggung jawab':'Atasan (PIC / Sub Leader)'}><select value={r.manager_id||''} required={r.status==='active'} onChange={e=>ch('manager_id',e.target.value)}><option value="">Pilih atasan</option>{managers.map(p=><option key={p.id} value={p.id}>{p.name} · {roles[p.role]}</option>)}</select></Field>}<div className="info"><ShieldCheck size={18}/><span>Admin/SPV melihat semua wilayah. PIC dan Sub Leader melihat penjualan pribadi serta anggota di bawahnya. CRM hanya melihat laporan sendiri.</span></div></FormShell>;}
 function Auth({mode,setMode}){const [busy,setBusy]=useState(false),[err,setErr]=useState(''),[msg,setMsg]=useState('');return <div className="auth-shell"><div className="auth-story"><Brand/><div><span className="eyebrow">GROW THROUGH CONNECTION</span><h1>Hubungan baik.<br/>Tim yang hebat.<br/><em>Hasil yang tumbuh.</em></h1><p>Satu ruang untuk penjualan dan hubungan pelanggan tim Kulon Progo & Purworejo.</p></div><small>CRM Adsy Team · Bersama melangkah lebih jauh.</small></div><div className="auth-card"><Brand/><h1>{mode==='login'?'Selamat datang kembali.':'Bergabung dengan tim.'}</h1><p>{mode==='login'?'Masuk untuk melihat penjualan dan perkembangan tim.':'Daftar sebagai anggota CRM. Admin/SPV akan mengatur aksesmu.'}</p><form onSubmit={async e=>{e.preventDefault();setBusy(true);setErr('');setMsg('');const f=new FormData(e.target);try{if(mode==='login'){const {error}=await supabase.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error)throw error;}else{const {error}=await supabase.auth.signUp({email:f.get('email'),password:f.get('password'),options:{data:{app:'crm_adsy',display_name:f.get('name')},emailRedirectTo:window.location.origin}});if(error)throw error;setMsg('Pendaftaran diterima. Periksa email konfirmasi, lalu tunggu aktivasi Admin/SPV. Jika email sudah terdaftar di aplikasi lain, masuk menggunakan akun tersebut dan ajukan akses CRM.');}}catch(e){setErr(e.message);}finally{setBusy(false);}}}>{mode==='register'&&<Field label="Nama lengkap"><input name="name" required maxLength="100" autoComplete="name"/></Field>}<Field label="Email"><input name="email" type="email" required autoComplete="email"/></Field><Field label="Kata sandi"><input name="password" type="password" required minLength="8" autoComplete={mode==='login'?'current-password':'new-password'}/></Field>{err&&<div className="error">{err}</div>}{msg&&<div className="info">{msg}</div>}<button className="primary" disabled={busy}>{busy?'Memproses…':mode==='login'?'Masuk ke workspace':'Daftar CRM'}<ArrowRight size={18}/></button></form><p className="auth-switch">{mode==='login'?'Belum punya akun?':'Sudah punya akun?'} <button className="text-button" onClick={()=>{setMode(mode==='login'?'register':'login');setErr('');setMsg('');}}>{mode==='login'?'Daftar CRM':'Masuk'}</button></p></div></div>;}
 createRoot(document.getElementById('root')).render(<App/>);
+
+function Resi({uid}){
+ const [day,date]=useState(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}))
+ const [tab,pick]=useState(0),[q,search]=useState(''),[result,set]=useState(null),[refresh,reload]=useState(0)
+ useEffect(()=>{
+  const ctrl=new AbortController()
+  async function run(){
+   set(null)
+   try{
+    if(!day)throw Error('Pilih tanggal pesanan.')
+    if(!supabase)throw Error('Rekap tersedia setelah login Laporan CRM.')
+    const {data:{session}}=await supabase.auth.getSession()
+    if(session?.user?.id!==uid)throw Error('Silakan masuk lagi ke Laporan CRM.')
+    const r=await fetch('/api/resi',{method:'POST',signal:ctrl.signal,headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({h:day})})
+    if(!r.ok)throw Error(({401:'Sesi berakhir. Silakan masuk kembali.',403:'Akses khusus admin dan SPV aktif.',503:'Koneksi server Bagi Resi belum diatur di Vercel.'})[r.status]||'Rekap belum berhasil dimuat. Coba lagi.')
+    const x=await r.json()
+    if(!ctrl.signal.aborted)set(x)
+   }catch(e){if(!ctrl.signal.aborted)set({error:e.message})}
+  }
+  run()
+  return ()=>ctrl.abort()
+ },[day,refresh,uid])
+ const {agents=[],log=[],rows=[]}=result||{}
+ const names=new Map(agents.map(a=>[a.id,a.nama]))
+ const seen=new Set(log.map(l=>l.agent))
+ const cols=['ID pesanan','CS','Produk']
+ const line=r=>[r.id??r.pesanan,r.cs,r.produk]
+ const groups=[
+ ['Sudah diambil',[...cols,'Agent CRM','Waktu WIB'],log.map(l=>[...line(l),names.get(l.agent)||'Akun lama',new Date(l.diambil).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})])],
+ ['Belum diambil',cols,rows.filter(r=>!r.agent&&!r.kendala).map(line)],
+ ['Tertahan',[...cols,'Alasan'],rows.filter(r=>!r.agent&&r.kendala).map(r=>[...line(r),r.kendala])],
+ ['Agent tanpa pengambilan',['Agent aktif'],agents.filter(a=>a.aktif&&!seen.has(a.id)).map(a=>[a.nama])]
+ ]
+ const [label,headers,all]=groups[tab]
+ const filtered=all.filter(r=>r.join(' ').toLowerCase().includes(q.toLowerCase().trim()))
+ const pager=usePagination(filtered,JSON.stringify([day,tab,q]))
+ return <>
+ <div className="filters" style={{display:'flex',flexWrap:'wrap',alignItems:'center'}}>
+ <label>Tanggal pesanan <input type="date" value={day} onChange={e=>{date(e.target.value);search('');set(null)}}/></label>
+ <button className="primary" onClick={()=>{set(null);reload(n=>n+1)}} disabled={!day||!result}><RefreshCw size={16}/>Muat ulang</button>
+ {result&&!result.error&&<strong>{rows.length} pesanan CS</strong>}</div>
+ {!result?<p role="status">Memuat rekap…</p>:result.error?<p role="alert" className="error">{result.error}</p>:<>
+ <div className="stats">{groups.map(([name,,items],i)=><button key={name} className="stat" aria-pressed={tab===i} style={{display:'block',textAlign:'left',outline:tab===i?'2px solid var(--cyan)':'none',whiteSpace:'normal'}} onClick={()=>{pick(i);search('')}}><span className="stat-top">{name}</span><strong style={{display:'block',fontSize:30,marginTop:10}}>{items.length}</strong></button>)}</div>
+ <section className="panel" style={{minWidth:0,padding:20}}>
+ <div className="panel-heading" style={{flexWrap:'wrap',gap:12}}><h2>{label}</h2><input aria-label="Cari di rekap" placeholder="Cari di tabel…" value={q} onChange={e=>search(e.target.value)}/></div>
+ {tab===3&&<p>Agent dalam daftar ini belum tentu mendapat jatah OO.</p>}
+ {filtered.length?<><div style={{overflowX:'auto'}}><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{pager.items.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v??'—'}</td>)}</tr>)}</tbody></table></div><Pager {...pager.props}/></>:<p className="empty">{q?'Tidak ada hasil pencarian.':!rows.length?'Tidak ada pesanan CS pada tanggal ini.':'Tidak ada data di kategori ini.'}</p>}
+ </section></>}
+ </>
+}
