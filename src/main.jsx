@@ -1,3 +1,4 @@
+import MasterOO from './MasterOO.jsx';
 import Lqp from './Lqp.jsx';
 import React,{useState,useEffect,useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -119,7 +120,13 @@ function Auth({mode,setMode}){const [busy,setBusy]=useState(false),[err,setErr]=
 createRoot(document.getElementById('root')).render(<App/>);
 
 function Resi({uid}){
+ const [editor,toggle]=useState(false)
  const [day,date]=useState(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}))
+ return <><div className="heading-actions" style={{marginBottom:18}}>
+ {['Monitoring','Master Aturan OO'].map((text,i)=><button key={text} aria-pressed={editor===!!i} className={editor===!!i?'primary':''} onClick={()=>toggle(!!i)}>{text}</button>)}
+ </div>{editor?<MasterOO {...{uid,day,date}}/>:<Monitoring {...{uid,day,date}}/>}</>
+}
+function Monitoring({uid,day,date}){
  const [tab,pick]=useState(0),[q,search]=useState(''),[result,set]=useState(null),[refresh,reload]=useState(0)
  useEffect(()=>{
   const ctrl=new AbortController()
