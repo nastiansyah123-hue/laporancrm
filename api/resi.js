@@ -19,10 +19,19 @@ export default async function handler(req,res){
   const [p]=await profile.json()
   if(p?.status!=='active'||!['admin','spv'].includes(p.role))return fail(403)
   if(!key)return fail(503)
-  const source=await fetch('https://lqpcnzdssvvcayqvdjxs.supabase.co/rest/v1/rpc/br_live_admin',{
+  const oo=req.body.action==='oo'||req.body.action==='publish'
+  const save=req.body.action==='publish'
+  const draft=save?req.body.draft:null
+  if(save&&(!Number.isInteger(draft?.versi)||!Array.isArray(draft?.aturan)||!draft.aturan.length||draft.aturan.length>1000))return fail(400)
+  const source=await fetch('https://lqpcnzdssvvcayqvdjxs.supabase.co/rest/v1/rpc/'+(oo?'br_master_oo':'br_live_admin'),{
    method:'POST',redirect:'error',headers:{apikey:key,'Content-Type':'application/json',...(!key.startsWith('sb_secret_')?{Authorization:'Bearer '+key}:{})},
-   body:JSON.stringify({h,operator_id:id,aturan:null})
+   body:JSON.stringify(oo?{h,operator_id:id,draft}:{h,operator_id:id,aturan:null})
   })
+  if(oo){
+   const data=await source.json()
+   if(!source.ok)return fail(data.message==='conflict'?409:data.code==='PGRST202'?424:source.status===400?400:502)
+   return res.json(data)
+  }
   if(!source.ok)return fail(502)
   const {agents,rows,log}=await source.json()
   return res.json({agents:agents.map(({id,nama,aktif})=>({id,nama,aktif})),
